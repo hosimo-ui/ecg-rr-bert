@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 from sklearn.preprocessing import LabelEncoder
+from sklearn.model_selection import train_test_split
 from datasets import Dataset, DatasetDict
 from transformers import BertTokenizer
 import joblib
@@ -18,8 +19,8 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 print(f"任务类型: {TASK_TYPE}, 输出目录: {OUTPUT_DIR}")
 
 N_BINS = 1024
-WINDOW_SIZE = 256
-STRIDE = 32
+WINDOW_SIZE = 128
+STRIDE = 64
 LOW_CLIP = 0.0
 HIGH_CLIP = 10.0
 
@@ -69,61 +70,70 @@ else:
     print(f"标签类别数: {num_labels}")
 
 # ========== 3. 滑动窗口生成样本 ==========
-samples = []
-for csv_file in all_csv_files:
-    df = pd.read_csv(csv_file)
-    rr_values = df["rr_ms"].values.astype(np.float64)
-    labels = df["label"].values
-    is_anomaly = df["is_anomaly"].values  # 二分类标签 (0=正常, 1=异常)
+train_files, val_files = train_test_split(
+    all_csv_files, 
+    test_size=0.2, 
+    random_state=42,
+    shuffle=True
+)
 
-    if TASK_TYPE == "binary":
-        label_ids = is_anomaly.tolist()  # 直接使用 is_anomaly
-    else:
-        label_ids = label_encoder.transform(labels)
+print(f"训练文件数: {len(train_files)}, 验证文件数: {len(val_files)}")
 
-    # 整个记录统一缩放
-    mean_abs = np.mean(np.abs(rr_values))
-    if mean_abs == 0:
-        mean_abs = 1.0
-    scaled_rr = rr_values / mean_abs
+# 分别生成样本的函数
+def generate_samples_from_files(csv_files, label_encoder, bin_ids, IGNORE_LABEL_ID):
+    samples = []
+    for csv_file in csv_files:
+        df = pd.read_csv(csv_file)
+        rr_values = df["rr_ms"].values.astype(np.float64)
+        labels = df["label"].values
+        is_anomaly = df["is_anomaly"].values
 
-    total_len = len(scaled_rr)
-    for start in range(0, total_len - WINDOW_SIZE + 1, STRIDE):
-        end = start + WINDOW_SIZE
-        rr_window = scaled_rr[start:end]
-        label_window = label_ids[start:end]
+        if TASK_TYPE == "binary":
+            label_ids = is_anomaly.tolist()
+        else:
+            label_ids = label_encoder.transform(labels)
 
-        # 均匀量化，得到 0 ~ N_BINS-1 的索引
-        clipped = np.clip(rr_window, LOW_CLIP, HIGH_CLIP)
-        bin_idx = np.floor((clipped - LOW_CLIP) / (HIGH_CLIP - LOW_CLIP) * N_BINS)
-        bin_idx = np.clip(bin_idx, 0, N_BINS - 1).astype(np.int64)
+        # 缩放（记录内归一化）
+        mean_abs = np.mean(np.abs(rr_values))
+        if mean_abs == 0:
+            mean_abs = 1.0
+        scaled_rr = rr_values / mean_abs
 
-        # 使用 bin_idx 从 bin_ids 中取出真正的 token ID
-        token_ids = [bin_ids[i] for i in bin_idx]
+        total_len = len(scaled_rr)
+        for start in range(0, total_len - WINDOW_SIZE + 1, STRIDE):
+            end = start + WINDOW_SIZE
+            rr_window = scaled_rr[start:end]
+            label_window = label_ids[start:end]
 
-        # 构建 BERT 输入
-        input_ids = [CLS_TOKEN_ID] + token_ids + [SEP_TOKEN_ID]
-        attention_mask = [1] * len(input_ids)
+            clipped = np.clip(rr_window, LOW_CLIP, HIGH_CLIP)
+            bin_idx = np.floor((clipped - LOW_CLIP) / (HIGH_CLIP - LOW_CLIP) * N_BINS)
+            bin_idx = np.clip(bin_idx, 0, N_BINS - 1).astype(np.int64)
+            token_ids = [bin_ids[i] for i in bin_idx]
 
-        # 转换为Python int避免datasets库的序列化问题
-        label_window_list = [int(x) for x in label_window]
-        labels_aligned = [IGNORE_LABEL_ID] + label_window_list + [IGNORE_LABEL_ID]
+            input_ids = [CLS_TOKEN_ID] + token_ids + [SEP_TOKEN_ID]
+            attention_mask = [1] * len(input_ids)
+            labels_aligned = [IGNORE_LABEL_ID] + label_window + [IGNORE_LABEL_ID]
 
-        samples.append({
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-            "labels": labels_aligned
-        })
+            samples.append({
+                "input_ids": input_ids,
+                "attention_mask": attention_mask,
+                "labels": labels_aligned
+            })
+    return samples
 
-print(f"共生成 {len(samples)} 个样本")
 
 # ========== 4. 构建并保存 Dataset ==========
-dataset = Dataset.from_list(samples)
-split_dataset = dataset.train_test_split(test_size=0.2, seed=42)
+
+train_samples = generate_samples_from_files(train_files, label_encoder, bin_ids, IGNORE_LABEL_ID)
+val_samples = generate_samples_from_files(val_files, label_encoder, bin_ids, IGNORE_LABEL_ID)
+
+print(f"训练样本数: {len(train_samples)}, 验证样本数: {len(val_samples)}")
+
 dataset_dict = DatasetDict({
-    "train": split_dataset["train"],
-    "validation": split_dataset["test"]
+    "train": Dataset.from_list(train_samples),
+    "validation": Dataset.from_list(val_samples)
 })
+
 dataset_dict.save_to_disk(str(OUTPUT_DIR / "rr_binned_bert_dataset"))
 
 # 保存 tokenizer, 编码器等

@@ -18,7 +18,7 @@ if TASK_TYPE == "binary":
 OUTPUT_DIR = "../output/bert_tiny" if TASK_TYPE == "multiclass" else "../output/bert_binary"
 MODEL_NAME = "../models/bert-tiny"
 BATCH_SIZE = 32
-EPOCHS = 5
+EPOCHS = 16
 
 print(f"任务类型: {TASK_TYPE}")
 print(f"数据目录: {DATA_DIR}")

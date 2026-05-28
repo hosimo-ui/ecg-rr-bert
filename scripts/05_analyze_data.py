@@ -59,9 +59,6 @@ try:
     train_labels = []
     for sample in dataset["train"]:
         train_labels.extend([l for l in sample["labels"] if l != -100 and l >= 0])
-    train_labels = []
-    for sample in dataset["train"]:
-        train_labels.extend([l for l in sample["labels"] if l != -100 and l >= 0])
 
     train_label_counts = Counter(train_labels)
     print("\n训练集 Label 分布 (label_id -> count):")

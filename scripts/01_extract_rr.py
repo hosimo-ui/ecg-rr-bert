@@ -66,12 +66,11 @@ for hea_file in sorted(DATA_DIR.glob("*.hea")):
             rr_ms = (ann.sample[i] - ann.sample[i-1]) * 1000 / 360
             
             # 是否为正常心率，用于二分类
-            is_anomaly = 1 if sym_curr not in ("N", ".", "L", "R", "e", "j") else 0
+            is_anomaly = 1 if sym_curr not in ("N", ".") else 0
 
             label = LABELS_MAP.get(sym_curr, "OTHER")
 
-            # 只保留有效RR间期: 200-2000ms (心率30-300bpm)
-            if 200 <= rr_ms <= 2000:
+            if 200 <= rr_ms <= 10000:
                 record_intervals.append({
                     "record": record_name,      # 取自第几个文件              
                     "rr_ms": round(rr_ms, 2),   # rr间期 单位ms
