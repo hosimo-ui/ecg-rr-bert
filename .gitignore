@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+.env
+
+# PyTorch
+*.pth
+*.pt
+*.onnx
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+
+# ============================================================================
+# 项目相关 (大文件或可重新生成，不需要提交)
+# ============================================================================
+
+# 数据目录 (MIT-BIH原始数据、预处理结果、训练数据集)
+data/row/
+data/preprocess/
+data/datasets/
+data/datasets_multiclass/
+data/datasets_binary/
+data/models/
+
+# 训练输出 (checkpoint、日志)
+output/
+models/
+
+# 临时文件
+*.tmp
+tmp/
