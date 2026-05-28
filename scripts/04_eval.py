@@ -1,4 +1,3 @@
-# 示例：eval_bert_tiny.py
 from transformers import AutoModelForTokenClassification, Trainer, TrainingArguments, AutoTokenizer
 from datasets import load_from_disk
 import joblib
@@ -7,10 +6,10 @@ from sklearn.metrics import classification_report, accuracy_score, f1_score, pre
 
 # ========== 参数 ==========
 # 任务类型: "multiclass"(多分类) 或 "binary"(二分类)
-TASK_TYPE = "binary"  # 修改这里切换任务类型
+TASK_TYPE = "multiclass"  # 修改这里切换任务类型
 
 DATA_DIR = "../data/datasets_multiclass" if TASK_TYPE == "multiclass" else "../data/datasets_binary"
-OUTPUT_DIR = "../output/bert_tiny" if TASK_TYPE == "multiclass" else "../output/bert_binary"
+OUTPUT_DIR = "../output/bert_multiclass" if TASK_TYPE == "multiclass" else "../output/bert_binary"
 
 print(f"任务类型: {TASK_TYPE}")
 print(f"数据目录: {DATA_DIR}")
@@ -39,6 +38,11 @@ pred_ids = np.argmax(predictions.predictions, axis=-1)
 true_labels = predictions.label_ids
 mask = true_labels != -100
 
+# 获取实际出现的类别
+unique_true = np.unique(true_labels[mask])
+unique_pred = np.unique(pred_ids[mask])
+all_unique = np.union1d(unique_true, unique_pred)
+
 # 如果是二分类，计算额外指标
 if TASK_TYPE == "binary":
     y_true = true_labels[mask]
@@ -51,4 +55,9 @@ if TASK_TYPE == "binary":
     print("\n详细报告:")
     print(classification_report(y_true, y_pred, target_names=label_names))
 else:
-    print(classification_report(true_labels[mask], pred_ids[mask], target_names=label_names))
+    # 使用实际出现的类别名称
+    if label_encoder is not None:
+        present_labels = [label_encoder.classes_[i] for i in all_unique if i < len(label_encoder.classes_)]
+    else:
+        present_labels = [str(i) for i in all_unique]
+    print(classification_report(true_labels[mask], pred_ids[mask], labels=all_unique, target_names=present_labels))

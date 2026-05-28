@@ -1,4 +1,3 @@
-# 数据统计分析脚本
 import pandas as pd
 from pathlib import Path
 from collections import Counter
@@ -46,8 +45,13 @@ try:
     dataset = load_from_disk(str(DATASETS_DIR / "rr_binned_bert_dataset"))
     config = joblib.load(DATASETS_DIR / "config.pkl")
 
-    print(f"训练集样本数: {len(dataset['train'])}")
-    print(f"验证集样本数: {len(dataset['validation'])}")
+    train_count = len(dataset['train'])
+    val_count = len(dataset['validation'])
+    total_count = train_count + val_count
+
+    print(f"训练集样本数: {train_count} ({train_count/total_count*100:.1f}%)")
+    print(f"验证集样本数: {val_count} ({val_count/total_count*100:.1f}%)")
+    print(f"总样本数: {total_count}")
     print(f"标签数: {config['num_labels']}")
     print(f"任务类型: {config['task_type']}")
 
@@ -55,15 +59,27 @@ try:
         label_encoder = joblib.load(label_encoder_path)
         print(f"标签类别: {label_encoder.classes_.tolist()}")
 
-    # 统计训练集中各标签数量（注意过滤掉-100和负数）
-    train_labels = []
-    for sample in dataset["train"]:
-        train_labels.extend([l for l in sample["labels"] if l != -100 and l >= 0])
+    # 统计各集合中各标签数量
+    def get_label_counts(dataset_split):
+        labels = []
+        for sample in dataset_split:
+            labels.extend([l for l in sample["labels"] if l != -100 and l >= 0])
+        return Counter(labels)
 
-    train_label_counts = Counter(train_labels)
-    print("\n训练集 Label 分布 (label_id -> count):")
-    for label_id, count in sorted(train_label_counts.items()):
-        print(f"  label_id={label_id}: {count}")
+    train_counts = get_label_counts(dataset["train"])
+    val_counts = get_label_counts(dataset["validation"])
+
+    print("\n训练集各标签分布:")
+    for label_id, count in sorted(train_counts.items()):
+        pct = count / sum(train_counts.values()) * 100
+        label_name = label_encoder.classes_[label_id] if label_id < len(label_encoder.classes_) else f"?({label_id})"
+        print(f"  {label_name}: {count} ({pct:.1f}%)")
+
+    print("\n验证集各标签分布:")
+    for label_id, count in sorted(val_counts.items()):
+        pct = count / sum(val_counts.values()) * 100
+        label_name = label_encoder.classes_[label_id] if label_id < len(label_encoder.classes_) else f"?({label_id})"
+        print(f"  {label_name}: {count} ({pct:.1f}%)")
 
 except Exception as e:
     print(f"加载失败: {e}")
@@ -78,28 +94,43 @@ try:
     dataset = load_from_disk(str(DATASETS_BINARY_DIR / "rr_binned_bert_dataset"))
     config = joblib.load(DATASETS_BINARY_DIR / "config.pkl")
 
-    print(f"训练集样本数: {len(dataset['train'])}")
-    print(f"验证集样本数: {len(dataset['validation'])}")
+    train_count = len(dataset['train'])
+    val_count = len(dataset['validation'])
+    total_count = train_count + val_count
+
+    print(f"训练集样本数: {train_count} ({train_count/total_count*100:.1f}%)")
+    print(f"验证集样本数: {val_count} ({val_count/total_count*100:.1f}%)")
+    print(f"总样本数: {total_count}")
     print(f"标签数: {config['num_labels']}")
     print(f"任务类型: {config['task_type']}")
 
-    # 统计训练集中各标签数量（注意过滤掉-100和负数）
-    train_labels = []
-    for sample in dataset["train"]:
-        train_labels.extend([l for l in sample["labels"] if l != -100 and l >= 0])
-    train_labels = []
-    for sample in dataset["train"]:
-        train_labels.extend([l for l in sample["labels"] if l != -100])
+    # 统计各集合中各标签数量
+    def get_label_counts(dataset_split):
+        labels = []
+        for sample in dataset_split:
+            labels.extend([l for l in sample["labels"] if l != -100])
+        return Counter(labels)
 
-    train_label_counts = Counter(train_labels)
-    print("\n训练集 Label 分布:")
-    for label_id, count in sorted(train_label_counts.items(), key=lambda x: -x[1]):
+    train_counts = get_label_counts(dataset["train"])
+    val_counts = get_label_counts(dataset["validation"])
+
+    print("\n训练集各标签分布:")
+    total_train = sum(train_counts.values())
+    for label_id, count in sorted(train_counts.items()):
+        pct = count / total_train * 100
         label_name = "normal" if label_id == 0 else "anomaly"
-        print(f"  {label_name} ({label_id}): {count}")
+        print(f"  {label_name}: {count} ({pct:.1f}%)")
 
-    # 计算正负样本比例
-    neg_count = train_label_counts.get(0, 0)
-    pos_count = train_label_counts.get(1, 0)
+    print("\n验证集各标签分布:")
+    total_val = sum(val_counts.values())
+    for label_id, count in sorted(val_counts.items()):
+        pct = count / total_val * 100
+        label_name = "normal" if label_id == 0 else "anomaly"
+        print(f"  {label_name}: {count} ({pct:.1f}%)")
+
+    # 总体统计
+    neg_count = train_counts.get(0, 0)
+    pos_count = train_counts.get(1, 0)
     total = neg_count + pos_count
     print(f"\n正负样本比例: {pos_count}/{total} = {pos_count/total*100:.2f}% (异常)")
 

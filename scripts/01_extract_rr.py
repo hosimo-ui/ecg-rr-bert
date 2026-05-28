@@ -34,7 +34,7 @@ LABELS_MAP = {
     "Q": "UNCLASS",     # 无法分类
     "|": "ARTIFACT",    # 伪差
 }
-# 真正的心搏符号（用于过滤非搏动注释）
+# 真正的心搏符号，用于过滤非搏动注释
 BEAT_SYMBOLS = set("NLRBAaJSVFejE/fxQ.")
 
 total_intervals = 0

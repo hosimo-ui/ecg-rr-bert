@@ -1,4 +1,3 @@
-# train_bert_tiny.py
 from datasets import load_from_disk
 from transformers import (
     AutoTokenizer, BertConfig, AutoModelForTokenClassification,
@@ -9,7 +8,7 @@ from pathlib import Path
 
 # ========== 参数 ==========
 # 任务类型: "multiclass"(多分类) 或 "binary"(二分类)
-TASK_TYPE = "binary"  # 修改这里切换任务类型
+TASK_TYPE = "multiclass"  # 修改这里切换任务类型
 
 DATA_DIR = "../data/datasets_multiclass"
 if TASK_TYPE == "binary":
@@ -57,7 +56,7 @@ training_args = TrainingArguments(
     metric_for_best_model="eval_loss",
 )
 
-# 数据整理器（标签填充值 -100 会被模型忽略）
+# 数据整理器
 data_collator = DataCollatorForTokenClassification(tokenizer, label_pad_token_id=-100)
 
 # 训练器
@@ -72,6 +71,29 @@ trainer = Trainer(
 
 # 开始训练
 trainer.train()
+
+log_history = trainer.state.log_history
+train_steps = []
+train_losses = []
+eval_epochs = []
+eval_losses = []
+for log in log_history:
+    if 'loss' in log and 'epoch' not in log:
+        train_steps.append(log['step'])
+        train_losses.append(log['loss'])
+    if 'eval_loss' in log:
+        eval_epochs.append(log['epoch'])
+        eval_losses.append(log['eval_loss'])
+import matplotlib.pyplot as plt
+plt.figure(figsize=(10,5))
+plt.plot(train_steps, train_losses, label='Train Loss', alpha=0.7)
+plt.plot(eval_epochs, eval_losses, marker='o', label='Validation Loss')
+plt.xlabel('Step')
+plt.ylabel('Loss')
+plt.title('Training and Validation Loss Curves')
+plt.legend()
+plt.grid(True)
+plt.savefig(f"{training_args.output_dir}/loss_curve.png")
 
 # 保存最终模型
 trainer.save_model(f"{OUTPUT_DIR}/final_model")

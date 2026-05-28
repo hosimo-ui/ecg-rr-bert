@@ -8,8 +8,8 @@ from transformers import BertTokenizer
 import joblib
 
 # ========== 参数 ==========
-# 任务类型: "multiclass"(多分类) 或 "binary"(二分类：正常vs异常)
-TASK_TYPE = "binary"  # 修改这里切换任务类型
+# 任务类型: "multiclass"(多分类) 或 "binary"(二分类)
+TASK_TYPE = "multiclass"  # 修改这里切换任务类型
 
 DATA_DIR = Path("../data/preprocess")
 OUTPUT_DIR = Path("../data/datasets_multiclass")
@@ -36,12 +36,12 @@ tokenizer = BertTokenizer.from_pretrained(MODEL_NAME)
 bin_tokens = [f"[BIN_{i}]" for i in range(N_BINS)]
 tokenizer.add_special_tokens({"additional_special_tokens": bin_tokens})
 
-# 获得每个 bin token 的 ID（扩充后 ID 在原 vocab_size 之后）
+# 获得每个 bin token 的 ID
 bin_ids = tokenizer.convert_tokens_to_ids(bin_tokens)
 print(f"原词表大小: {tokenizer.vocab_size - N_BINS}, 新词表大小: {tokenizer.vocab_size}")
 print(f"BIN token ID 范围: {bin_ids[0]} ~ {bin_ids[-1]}")
 
-# 获取特殊 token 的 ID（CLS, SEP, PAD 保持不变）
+# 获取特殊 token 的 ID
 CLS_TOKEN_ID = tokenizer.cls_token_id
 SEP_TOKEN_ID = tokenizer.sep_token_id
 PAD_TOKEN_ID = tokenizer.pad_token_id
@@ -53,11 +53,10 @@ if N_CSV_FILES is not None:
 print(f"将使用 {len(all_csv_files)} 个 CSV 文件")
 
 if TASK_TYPE == "binary":
-    # 二分类：直接使用 is_anomaly 字段 (0=正常, 1=异常)
-    # 不需要 LabelEncoder，直接用 0/1
+    # 二分类：使用 is_anomaly 字段 (0=正常, 1=异常)
     num_labels = 2
     label_encoder = None
-    print(f"二分类: 正常(0) vs 异常(1)")
+    print(f"二分类: 0=正常, 1=异常")
 else:
     all_labels = []
     for csv_file in all_csv_files:
@@ -93,7 +92,7 @@ def generate_samples_from_files(csv_files, label_encoder, bin_ids, IGNORE_LABEL_
         else:
             label_ids = label_encoder.transform(labels)
 
-        # 缩放（记录内归一化）
+        # 缩放
         mean_abs = np.mean(np.abs(rr_values))
         if mean_abs == 0:
             mean_abs = 1.0
@@ -108,11 +107,11 @@ def generate_samples_from_files(csv_files, label_encoder, bin_ids, IGNORE_LABEL_
             clipped = np.clip(rr_window, LOW_CLIP, HIGH_CLIP)
             bin_idx = np.floor((clipped - LOW_CLIP) / (HIGH_CLIP - LOW_CLIP) * N_BINS)
             bin_idx = np.clip(bin_idx, 0, N_BINS - 1).astype(np.int64)
-            token_ids = [bin_ids[i] for i in bin_idx]
+            token_ids = [int(bin_ids[i]) for i in bin_idx]
 
             input_ids = [CLS_TOKEN_ID] + token_ids + [SEP_TOKEN_ID]
             attention_mask = [1] * len(input_ids)
-            labels_aligned = [IGNORE_LABEL_ID] + label_window + [IGNORE_LABEL_ID]
+            labels_aligned = [IGNORE_LABEL_ID] + [int(x) for x in label_window] + [IGNORE_LABEL_ID]
 
             samples.append({
                 "input_ids": input_ids,
