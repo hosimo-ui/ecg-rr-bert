@@ -1,7 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(D:/anaconda3/envs/ecg-dl/python.exe -c ' *)"
-    ]
-  }
-}
