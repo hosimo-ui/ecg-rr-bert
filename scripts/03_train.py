@@ -14,7 +14,7 @@ DATA_DIR = "../data/datasets_multiclass"
 if TASK_TYPE == "binary":
     DATA_DIR = "../data/datasets_binary"
 
-OUTPUT_DIR = "../output/bert_tiny" if TASK_TYPE == "multiclass" else "../output/bert_binary"
+OUTPUT_DIR = "../output/bert_multiclass" if TASK_TYPE == "multiclass" else "../output/bert_binary"
 MODEL_NAME = "../models/bert-tiny"
 BATCH_SIZE = 32
 EPOCHS = 16

@@ -25,16 +25,14 @@ data/
 ├── row/                    # MIT-BIH原始数据
 ├── preprocess/             # 预处理后的RR间期 (*_rr.csv)
 ├── datasets_multiclass/     # 多分类数据集
-├── datasets_binary/        # 二分类数据集
-├── models/               # 预训练模型
-└── output/              # 训练输出
+└── datasets_binary/        # 二分类数据集
 ```
 
 ### 标注标签 (is_anomaly字段)
 
 | is_anomaly | 说明 |
 |------------|------|
-| 0 | 正常心搏 (N, PACED, AESC, JESC, VESC等) |
+| 0 | 正常心搏 (N) |
 | 1 | 异常 (LBB, RBB, APC, PVC, FUS等) |
 
 ### 多分类标签 (16类)
@@ -89,14 +87,14 @@ Bert_Tuning/
 │   ├── row/              # MIT-BIH原始数据
 │   ├── preprocess/      # RR间期数据
 │   ├── datasets_multiclass/
-│   ├── datasets_binary/
-│   └── models/        # bert-tiny模型
+│   └──  datasets_binary/
 ├── scripts/
 │   ├── 01_extract_rr.py   # 提取RR间期
 │   ├── 02_preprocess.py    # 数据预处理
 │   ├── 03_train.py        # 模型训练
 │   ├── 04_eval.py        # 模型评估
 │   └── 05_analyze_data.py # 数据分析
+├── models/               # 预训练模型
 ├── output/
 └── README.md
 ```
